@@ -218,7 +218,8 @@ void GrindController::update() {
 
     // Keputusan stop hanya diambil saat sample masuk -- tanpa sample,
     // motor bisa jalan buta sampai timeout 60 detik. Matikan di sini.
-    if (nowMs - lastSampleMs_ >= GRIND_SAMPLE_STALE_ABORT_MS) {
+    // Hanya saat motor ON: motor OFF = tidak ada bahaya, keputusan settle menunggu sample berikutnya.
+    if (motor_->isOn() && nowMs - lastSampleMs_ >= GRIND_SAMPLE_STALE_ABORT_MS) {
         Serial.printf("[GRIND] Sample berat berhenti %lums -- motor OFF, ABORT.\n", nowMs - lastSampleMs_);
         doAbort(AbortReason::INVALID_WEIGHT);
         return;
