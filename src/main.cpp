@@ -308,14 +308,19 @@ static float s_calibScaleNew = 0.0f;
 static float s_calibResidual1 = 0.0f;
 static float s_calibResidual2 = 0.0f;
 
+// true kalau salah satu bacaan wizard timeout -- ComputeScale lalu menolak
+// hasilnya supaya kalibrasi dari angka 0/rusak tidak pernah tersimpan.
+static bool s_calibReadFailed = false;
+
 void calibWizardTareEmpty() {
-    s_calibOffset = hx711.readRawAverage(10);
+    s_calibReadFailed = !hx711.readRawAverageSafe(10, s_calibOffset, 500);
 }
 
 // point: 1 atau 2. weightGrams: berat aktual yang operator masukkan
 // lewat keypad (screen_calibration_wizard.cpp).
 void calibWizardReadPoint(int point, float weightGrams) {
-    long raw = hx711.readRawAverage(10);
+    long raw = 0;
+    if (!hx711.readRawAverageSafe(10, raw, 500)) s_calibReadFailed = true;
     if (point == 1) {
         s_calibRaw1 = raw;
         s_calibWeight1 = weightGrams;
@@ -340,6 +345,7 @@ void calibWizardReadPoint(int point, float weightGrams) {
 // sebelum menampilkan hasil, tampilkan pesan error alih-alih angka
 // yang tidak masuk akal.
 bool calibWizardComputeScale() {
+    if (s_calibReadFailed) return false;  // HX711 timeout di salah satu bacaan
     // Pilih titik dengan berat LEBIH BESAR sebagai basis kalkulasi
     // scale (relative error dari noise HX711 lebih kecil di berat
     // besar -- sama alasan seperti kenapa brief kalibrasi awal pakai

@@ -253,6 +253,7 @@ private:
     unsigned long waitStableStartMs_;
     unsigned long waitStableOkSinceMs_;
     float waitStableLastWeight_;
+    unsigned long lastSampleMs_ = 0;  // sample berat terakhir yang diterima selama sesi aktif
 
     float weightAtMotorStop_;
     float weightAfterSettle_;

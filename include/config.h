@@ -344,6 +344,14 @@ static const float HX711_CALIBRATION_SCALE_CORRECTED = HX711_CALIBRATION_SCALE_F
 // salah kena deteksi stall.
 #define GRIND_MOTOR_STARTUP_GRACE_MS   1000
 #define GRIND_STALL_TIMEOUT_MS         5000
+// Batas umur sample berat terakhir selama sesi grind aktif. Lewat batas ini
+// (HX711 macet/kabel goyang) motor dimatikan & grind ABORT, supaya keputusan
+// stop/pulse tidak pernah diambil dari berat basi. 1000ms = ~10 sample hilang
+// di 10Hz; jeda loop normal (render LVGL, tulis NVS) jauh di bawah ini.
+#define GRIND_SAMPLE_STALE_ABORT_MS    1000
+// Batas tunggu timbangan stabil sebelum motor ON. Dulu memakai settle_ms (500)
+// yang selalu kalah dari syarat stabil 500ms -> gerbang stabil tidak pernah berlaku.
+#define GRIND_WAIT_STABLE_TIMEOUT_MS   3000
 
 // Hard overshoot -- BEDA dari GRIND_ACCURACY_TOLERANCE_G (yang soal
 // presisi/kualitas hasil). Ini sanity/safety boundary untuk kondisi

@@ -173,6 +173,7 @@ bool GrindController::startGrind(float targetDoseG) {
     waitStableStartMs_   = millis();
     waitStableOkSinceMs_ = 0;
     waitStableLastWeight_ = NAN;
+    lastSampleMs_ = millis();
 
     weightAtMotorStop_      = NAN;
     weightAfterSettle_      = NAN;
@@ -214,6 +215,14 @@ void GrindController::update() {
     unsigned long nowMs = millis();
     checkTimeout(nowMs);
     if (state_ == GrindState::ABORT) return;
+
+    // Keputusan stop hanya diambil saat sample masuk -- tanpa sample,
+    // motor bisa jalan buta sampai timeout 60 detik. Matikan di sini.
+    if (nowMs - lastSampleMs_ >= GRIND_SAMPLE_STALE_ABORT_MS) {
+        Serial.printf("[GRIND] Sample berat berhenti %lums -- motor OFF, ABORT.\n", nowMs - lastSampleMs_);
+        doAbort(AbortReason::INVALID_WEIGHT);
+        return;
+    }
 
     if (state_ == GrindState::GRINDING) {
         checkStall(nowMs);
@@ -326,6 +335,7 @@ void GrindController::onWeightSample(float rawWeightG, unsigned long sampleTimes
     }
 
     float currentWeight = weightFilter_->latestWeight();
+    lastSampleMs_ = sampleTimestampMs;
 
     checkHardOvershoot(currentWeight);
     if (state_ == GrindState::ABORT) return;
@@ -338,7 +348,12 @@ void GrindController::onWeightSample(float rawWeightG, unsigned long sampleTimes
                     if (waitStableOkSinceMs_ == 0) {
                         waitStableOkSinceMs_ = sampleTimestampMs;
                     } else if (sampleTimestampMs - waitStableOkSinceMs_ >= 500UL) {
-                        Serial.printf("[GRIND] Stabil (delta=%.3fg) -- mulai grind.\n", delta);
+                        // Ambil ulang basis dari berat yang SUDAH stabil -- basis di
+                        // startGrind() diambil sebelum tunggu stabil (bisa tersenggol).
+                        startWeightG_ = currentWeight;
+                        targetAbsoluteG_ = startWeightG_ + targetDoseG_;
+                        Serial.printf("[GRIND] Stabil (delta=%.3fg) -- basis=%.2fg target=%.2fg, mulai grind.\n",
+                                      delta, startWeightG_, targetAbsoluteG_);
                         saveCheckpoint("stable_ok");
                         startMotorAndBeginGrind();
                         break;
@@ -348,7 +363,7 @@ void GrindController::onWeightSample(float rawWeightG, unsigned long sampleTimes
                 }
             }
             waitStableLastWeight_ = currentWeight;
-            if (millis() - waitStableStartMs_ >= settlingTimeMs_) {
+            if (millis() - waitStableStartMs_ >= GRIND_WAIT_STABLE_TIMEOUT_MS) {
                 Serial.println("[GRIND] Stability timeout -- grind tetap mulai.");
                 saveCheckpoint("stable_timeout");
                 startMotorAndBeginGrind();

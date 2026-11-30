@@ -52,6 +52,10 @@ float HX711Reader::readWeightGrams() {
         return NAN;
     }
 
+    // read() pustaka menunggu DOUT tanpa batas -- HX711 mati = loop beku (hang 13 Okt?).
+    if (!hx711_.wait_ready_timeout(200)) {
+        return NAN;
+    }
     long raw = hx711_.read();
     // BARU -- simpan raw SEBELUM konversi, expose lewat lastRawReading()
     // -- lihat catatan lengkap di hx711_reader.h. Ini BUKAN panggilan
@@ -76,5 +80,12 @@ bool HX711Reader::readRawAverageSafe(uint8_t times, long& outAvg, unsigned long 
 }
 
 long HX711Reader::readRawAverage(uint8_t times) {
-    return hx711_.read_average(times);
+    // shortcut: gagal -> 0 (bukan hang); hanya dipakai jalur kosmetik/debug
+    // (tare boot, Debug screen, serial 'raw'). Jalur yang butuh akurasi pakai readRawAverageSafe().
+    long avg = 0;
+    if (!readRawAverageSafe(times, avg, 500)) {
+        Serial.println("[HX711] readRawAverage TIMEOUT -- HX711 tidak merespons, hasil 0.");
+        return 0;
+    }
+    return avg;
 }
